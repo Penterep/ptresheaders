@@ -168,7 +168,7 @@ class PtResHeaders:
 
         if "SC" in args.tests:
             ptprint(f"Set-Cookie:", "INFO", not self.args.json, colortext=True, newline_above=True)
-            CookieTester().run(response, args, self.ptjsonlib, test_cookie_issues=False)#, tests=["SAMESITE", "SECURE", "HTTPONLY"], test_cookie)
+            CookieTester().run(response, dump, args, self.ptjsonlib, test_cookie_issues=False)#, tests=["SAMESITE", "SECURE", "HTTPONLY"], test_cookie)
 
         self.report_warnings(warnings, args)
         self.report_missing_headers(found_missing_headers, args)
