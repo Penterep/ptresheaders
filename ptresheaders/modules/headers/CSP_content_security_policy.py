@@ -1,3 +1,6 @@
+import re
+from typing import Union
+
 from modules.headers._header_test_base import HeaderTestBase
 from ptlibs.ptprinthelper import ptprint
 from ptlibs.parsers.http_request_parser import HttpRequestParser
@@ -6,16 +9,29 @@ from ptlibs.parsers.http_request_parser import HttpRequestParser
 class ContentSecurityPolicy(HeaderTestBase):
 
     UNSAFE_VALUES = [
-        ["*", "ERROR", "PT-WEB-CODE1"],
-        ["'unsafe-inline'", "ERROR", "PT-WEB-CODE1"],
-        ["'unsafe-eval'", "ERROR", "PT-WEB-CODE1"],
-        ["'unsafe-hashes'", "ERROR", "PT-WEB-CODE1"],
-        ["'unsafe-allow-redirects'", "ERROR", "PT-WEB-CODE1"],
-        ["data:", "ERROR", "PT-WEB-CODE1"],
-        ["blob:", "WARNING", "PT-WEB-CODE1"],
-        ["http:", "ERROR", "PT-WEB-CODE1"],
-        ["https:", "ERROR", "PT-WEB-CODE1"],
+        ["*", "ERROR", "PTV-WEB-HTTP-CSPINV"],
+        ["'unsafe-inline'", "ERROR", "PTV-WEB-HTTP-CSPINV"],
+        ["'unsafe-eval'", "ERROR", "PTV-WEB-HTTP-CSPINV"],
+        ["'unsafe-hashes'", "ERROR", "PTV-WEB-HTTP-CSPINV"],
+        ["'unsafe-allow-redirects'", "ERROR", "PTV-WEB-HTTP-CSPINV"],
+        ["data:", "ERROR", "PTV-WEB-HTTP-CSPINV"],
+        ["blob:", "WARNING", "PTV-WEB-HTTP-CSPINV"],
+        ["http:", "ERROR", "PTV-WEB-HTTP-CSPINV"],
+        ["https:", "ERROR", "PTV-WEB-HTTP-CSPINV"],
+        [re.compile(r"(?:(?:https?|wss?)://)?(?:\*\.)?(?:localhost|127\.0\.0\.\d+)(?::(?:\d+|\*))?"), "ERROR", "PTV-WEB-HTTP-CSPINV"]
     ]
+
+    def _is_unsafe_value(self, unsafe_value: Union[str, re.Pattern], value: str) -> bool:
+        """
+        Match a literal unsafe CSP source or a regular expression.
+
+        String values remain exact matches. Compiled regular expressions are
+        matched against the complete normalized source value.
+        """
+        if isinstance(unsafe_value, re.Pattern):
+            return unsafe_value.fullmatch(value) is not None
+
+        return unsafe_value.strip("'") == value
 
 
     def test_header(self, header_value: str):
@@ -150,13 +166,14 @@ class ContentSecurityPolicy(HeaderTestBase):
             for value in sorted(value_list):
                 is_vuln = False
                 for unsafe_string, bullet_type, json_vuln_code in self.UNSAFE_VALUES:  # Extract bullet type
-                    if unsafe_string.strip("'") == value:
+                    if self._is_unsafe_value(unsafe_string, value):
                         ptprint(value, bullet_type, not self.args.json, indent=indent+4)
                         is_vuln = True
                         break
 
                 if value.startswith("http://"):
-                    ptprint(value, "WARNING", not self.args.json, indent=indent+4)
+                    if not is_vuln:
+                        ptprint(value, "WARNING", not self.args.json, indent=indent+4)
                     continue
 
                 if not is_vuln:
